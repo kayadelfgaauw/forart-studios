@@ -1,10 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Play, Sliders, Disc, Mic, Volume2, ArrowRight, Pause, VolumeX, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Play, Sliders, Disc, Mic, Volume2, ArrowRight, Pause, VolumeX, ExternalLink } from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 gsap.registerPlugin(ScrollTrigger);
+
+const SpotifyIcon = ({ className = "w-4 h-4" }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    aria-hidden="true"
+    className={className}
+  >
+    <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.503 17.308a.748.748 0 0 1-1.03.249c-2.82-1.723-6.37-2.112-10.551-1.157a.749.749 0 1 1-.333-1.461c4.576-1.045 8.5-.595 11.665 1.339a.749.749 0 0 1 .249 1.03zm1.469-3.268a.936.936 0 0 1-1.287.308c-3.227-1.984-8.146-2.559-11.963-1.4a.937.937 0 1 1-.544-1.793c4.36-1.323 9.78-.682 13.486 1.597a.936.936 0 0 1 .308 1.288zm.126-3.404C15.228 8.338 8.842 8.126 5.148 9.247a1.123 1.123 0 1 1-.651-2.15c4.24-1.287 11.292-1.039 15.747 1.606a1.123 1.123 0 0 1-1.146 1.933z" />
+  </svg>
+);
 
 export default function Home() {
   const containerRef = useRef(null);
@@ -93,6 +104,8 @@ export default function Home() {
       }
     } else {
       audioRef.current.pause();
+      setProgress(0);
+      setDuration(0);
       audioRef.current.src = track.audioUrl;
       audioRef.current.load();
       setCurrentTrack(track);
@@ -104,9 +117,10 @@ export default function Home() {
 
   const handleSeek = (e) => {
     if (!audioRef.current || !duration) return;
-    const seekTime = (parseFloat(e.target.value) / 100) * duration;
+    const nextProgress = parseFloat(e.target.value);
+    const seekTime = (nextProgress / 100) * duration;
     audioRef.current.currentTime = seekTime;
-    setProgress(e.target.value);
+    setProgress(nextProgress);
   };
 
   const formatTime = (time) => {
@@ -138,39 +152,13 @@ export default function Home() {
   const tracks = [
     {
       id: 1,
-      title: "Nachtvlinder",
-      artist: "Yara",
-      genre: "Deep House / Techno",
-      service: "Volledige Productie & Mix",
-      cover: "/images/cover_nachtvlinder.png",
-      audioUrl: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
-    },
-    {
-      id: 2,
-      title: "Horizon",
-      artist: "Kian",
-      genre: "Melodic Hip-Hop",
+      title: "BRAND",
+      artist: "Kaya",
+      genre: "Hip Hop / Pop Rap",
       service: "Mix & Master",
-      cover: "/images/cover_horizon.png",
-      audioUrl: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3"
-    },
-    {
-      id: 3,
-      title: "Koper & Goud",
-      artist: "Studio-collectief",
-      genre: "Indie Electronic / Alt Rock",
-      service: "Mastering",
-      cover: "/images/cover_koper_goud.png",
-      audioUrl: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3"
-    },
-    {
-      id: 4,
-      title: "Resonantie",
-      artist: "DJ Yinka",
-      genre: "Bass House / UKG",
-      service: "Mix & Master",
-      cover: "/images/cover_resonantie.png",
-      audioUrl: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3"
+      cover: "/images/cover_brand.jpg",
+      audioUrl: "/audio/brand-kaya.m4a",
+      spotifyUrl: "https://open.spotify.com/intl-nl/track/2oajx1BKQPdoRV5V9pJ4Ui?si=f61b493280114f0a"
     }
   ];
 
@@ -278,24 +266,30 @@ export default function Home() {
         }
       );
 
-      // 4. Horizontal Scroll Pinned Showcase
+      // 4. Horizontal Scroll Pinned Showcase (only pin when cards overflow horizontally)
       const scrollContainer = scrollContainerRef.current;
       const horizontalSection = horizontalSectionRef.current;
       if (scrollContainer && horizontalSection) {
         const mm = gsap.matchMedia();
 
         mm.add("(min-width: 768px)", () => {
+          const getScrollAmount = () => Math.max(0, scrollContainer.scrollWidth - window.innerWidth);
+          if (getScrollAmount() <= 0) {
+            gsap.set(scrollContainer, { x: 0 });
+            return;
+          }
+
           gsap.fromTo(scrollContainer,
             { x: 0 },
             {
-              x: () => -(scrollContainer.scrollWidth - window.innerWidth),
+              x: () => -getScrollAmount(),
               ease: "none",
               scrollTrigger: {
                 trigger: horizontalSection,
                 pin: true,
                 scrub: 1, // Smooth scrub easing to align with Lenis
                 start: "top top",
-                end: () => `+=${scrollContainer.scrollWidth - window.innerWidth}`,
+                end: () => `+=${getScrollAmount()}`,
                 invalidateOnRefresh: true,
               }
             }
@@ -311,7 +305,9 @@ export default function Home() {
     // Trackpad horizontal swipe gesture handler
     const horizontalSection = horizontalSectionRef.current;
     const handleWheel = (e) => {
-      if (window.innerWidth >= 768 && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+      const container = scrollContainerRef.current;
+      const canHorizontalScroll = container && container.scrollWidth > window.innerWidth;
+      if (window.innerWidth >= 768 && canHorizontalScroll && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
         e.preventDefault();
         window.scrollBy({
           top: e.deltaX,
@@ -528,7 +524,7 @@ export default function Home() {
       {/* Showcase Section - Wat er al gemaakt is */}
       <section 
         ref={horizontalSectionRef}
-        className="relative w-full min-h-screen md:h-screen md:overflow-hidden bg-bunker flex flex-col justify-center items-start border-t border-accent py-16 md:py-0 md:pt-28"
+        className={`relative w-full min-h-screen ${tracks.length > 1 ? 'md:h-screen md:overflow-hidden md:py-0 md:pt-28' : 'md:py-28'} bg-bunker flex flex-col justify-center items-start border-t border-accent py-16`}
       >
         {/* Background Image with blur and dark overlay */}
         <div className="absolute inset-0 z-0 overflow-hidden">
@@ -543,7 +539,7 @@ export default function Home() {
         </div>
 
         {/* Center Title - Fixed at top */}
-        <div className="w-full text-center z-10 pointer-events-none mb-8 md:mb-16">
+        <div className="w-full text-center z-10 pointer-events-none mb-8 md:mb-12">
           <h2 className="font-heading text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black tracking-wider text-softwhite uppercase">
             FOR ART RELEASES
           </h2>
@@ -552,7 +548,7 @@ export default function Home() {
         {/* Horizontal scroll container */}
         <div 
           ref={scrollContainerRef}
-          className="flex items-center gap-8 md:gap-12 px-6 md:px-[20vw] flex-nowrap w-max select-none overflow-x-auto md:overflow-x-visible snap-x md:snap-none no-scrollbar relative z-10 py-6 will-change-transform transform-gpu"
+          className={`flex items-start gap-8 lg:gap-12 px-6 flex-nowrap w-full md:w-max select-none overflow-x-auto md:overflow-x-visible snap-x md:snap-none no-scrollbar relative z-10 py-6 will-change-transform transform-gpu ${tracks.length > 1 ? 'md:px-[20vw]' : 'md:mx-auto md:px-12'}`}
         >
           {/* Track Cards */}
           {tracks.map((track) => {
@@ -562,33 +558,36 @@ export default function Home() {
             return (
               <div 
                 key={track.id}
-                className="flex-shrink-0 w-[280px] sm:w-[350px] md:w-[400px] group transition-all duration-500 relative snap-center will-change-transform transform-gpu"
+                className="flex-shrink-0 w-[280px] sm:w-[350px] md:w-[340px] lg:w-[400px] group transition-all duration-500 relative snap-center will-change-transform transform-gpu"
               >
                 {/* Album Cover Wrapper - Sharp Corners (rounded-none) */}
-                <div className="relative aspect-square w-full rounded-none overflow-hidden mb-4 bg-bunker/50 shadow-2xl border border-white/5">
+                <button
+                  type="button"
+                  onClick={() => handlePlayPause(track)}
+                  aria-label={`${isTrackPlaying ? 'Pauzeer' : 'Speel'} ${track.title} van ${track.artist}`}
+                  className="relative aspect-square w-full block text-left rounded-none overflow-hidden mb-4 bg-bunker/50 shadow-2xl border border-white/5 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
                   <img 
                     src={track.cover} 
                     alt={`${track.title} cover`} 
                     decoding="async"
                     loading="lazy"
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
                   />
                   {/* Subtle darkening overlay on hover */}
                   <div className={`absolute inset-0 bg-black/20 transition-opacity duration-300 ${isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`} />
 
                   {/* Play/Pause Button Overlay - Bottom Right corner */}
-                  <div className={`absolute bottom-4 right-4 z-10 transition-all duration-300 ${isActive ? 'opacity-100 scale-100' : 'opacity-0 scale-90 group-hover:opacity-100 group-hover:scale-100'}`}>
-                    <button 
-                      onClick={() => handlePlayPause(track)}
-                      className="w-12 h-12 rounded-none bg-bunker/90 border border-accent text-accent flex items-center justify-center hover:bg-accent hover:text-bunker active:scale-95 transition-all duration-300 shadow-[0_4px_15px_rgba(0,0,0,0.5)]"
-                    >
-                      {isTrackPlaying ? (
-                        <Pause className="w-5 h-5 fill-current" />
-                      ) : (
-                        <Play className="w-5 h-5 fill-current translate-x-0.5" />
-                      )}
-                    </button>
-                  </div>
+                  <span
+                    aria-hidden="true"
+                    className="absolute bottom-4 right-4 z-10 w-12 h-12 rounded-none bg-bunker/90 border border-accent text-accent flex items-center justify-center group-hover:bg-accent group-hover:text-bunker group-hover:scale-105 active:scale-95 transition-all duration-300 shadow-[0_4px_15px_rgba(0,0,0,0.5)] opacity-95 group-hover:opacity-100"
+                  >
+                    {isTrackPlaying ? (
+                      <Pause className="w-5 h-5 fill-current" />
+                    ) : (
+                      <Play className="w-5 h-5 fill-current translate-x-0.5" />
+                    )}
+                  </span>
 
                   {/* Miniature Bouncing EQ Visualizer Overlay when playing */}
                   {isTrackPlaying && (
@@ -598,7 +597,7 @@ export default function Home() {
                       <span className="w-1 bg-accent rounded-full eq-bar-3 block" style={{ height: '25%' }}></span>
                     </div>
                   )}
-                </div>
+                </button>
 
                 {/* Text details - Uppercase bold format directly below */}
                 <div className="flex flex-col gap-1 text-left px-1">
@@ -608,6 +607,21 @@ export default function Home() {
                   <span className="font-data text-[9px] text-softwhite/50 tracking-wider uppercase">
                     {track.service} • {track.genre}
                   </span>
+
+                  {track.spotifyUrl && (
+                    <a
+                      href={track.spotifyUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-3 inline-flex items-center justify-between gap-3 w-full px-4 py-2.5 rounded-none border border-white/15 bg-bunker/80 hover:border-[#1DB954] hover:bg-[#1DB954]/10 text-softwhite/90 hover:text-[#1DB954] transition-all duration-300 group/spotify"
+                    >
+                      <span className="flex items-center gap-2.5 font-heading text-[10px] sm:text-[11px] font-bold tracking-widest uppercase">
+                        <SpotifyIcon className="w-4 h-4 text-[#1DB954] flex-shrink-0" />
+                        Luister op Spotify
+                      </span>
+                      <ExternalLink className="w-3.5 h-3.5 text-softwhite/40 group-hover/spotify:text-[#1DB954] group-hover/spotify:translate-x-0.5 transition-all duration-300" />
+                    </a>
+                  )}
                 </div>
               </div>
             );
@@ -616,10 +630,10 @@ export default function Home() {
           {/* Call to Action Card - Claim Your Slot */}
           <Link 
             to="/contact"
-            className="flex-shrink-0 w-[280px] sm:w-[350px] md:w-[400px] group transition-all duration-500 relative flex flex-col text-left snap-center will-change-transform transform-gpu"
+            className="flex-shrink-0 w-[280px] sm:w-[350px] md:w-[340px] lg:w-[400px] group transition-all duration-500 relative flex flex-col text-left snap-center will-change-transform transform-gpu"
           >
             {/* Box Wrapper - Matches album cover dimensions */}
-            <div className="relative aspect-square w-full rounded-none overflow-hidden mb-4 border border-dashed border-accent/40 bg-accent/[0.02] backdrop-blur-sm flex flex-col justify-between p-8 hover:border-accent hover:bg-accent/[0.06] transition-all duration-500 shadow-2xl">
+            <div className="relative aspect-square w-full rounded-none overflow-hidden mb-4 border border-dashed border-accent/40 bg-accent/[0.02] backdrop-blur-sm flex flex-col justify-between p-5 sm:p-6 lg:p-8 hover:border-accent hover:bg-accent/[0.06] transition-all duration-500 shadow-2xl">
               
               {/* Decorative Tech Corners */}
               <div className="absolute top-0 left-0 w-4 h-4 border-t-2 border-l-2 border-accent/30 group-hover:border-accent transition-colors duration-300" />
@@ -633,7 +647,7 @@ export default function Home() {
               {/* Top info */}
               <div className="relative z-10 flex justify-between items-start">
                 <span className="font-data text-[9px] text-accent tracking-[0.2em] uppercase font-bold">
-                  RELEASE 05
+                  RELEASE {String(tracks.length + 1).padStart(2, '0')}
                 </span>
                 <span className="font-data text-[9px] text-softwhite/40 tracking-[0.2em] uppercase">
                   RESERVED_
@@ -641,20 +655,20 @@ export default function Home() {
               </div>
 
               {/* Middle Content - Creative call to action */}
-              <div className="relative z-10 flex flex-col items-center justify-center text-center my-auto py-6">
-                <div className="w-16 h-16 rounded-none border border-accent/30 flex items-center justify-center text-accent mb-6 bg-bunker group-hover:border-accent group-hover:scale-105 transition-all duration-500 relative">
+              <div className="relative z-10 flex flex-col items-center justify-center text-center my-auto py-2 lg:py-4">
+                <div className="w-12 h-12 lg:w-14 lg:h-14 rounded-none border border-accent/30 flex items-center justify-center text-accent mb-4 lg:mb-5 bg-bunker group-hover:border-accent group-hover:scale-105 transition-all duration-500 relative">
                   <span className="absolute text-2xl font-light font-sans group-hover:scale-110 transition-transform duration-300">+</span>
                 </div>
-                <h3 className="font-heading text-xl sm:text-2xl font-black text-softwhite tracking-tight uppercase mb-3">
+                <h3 className="font-heading text-lg sm:text-xl lg:text-2xl font-black text-softwhite tracking-tight uppercase mb-2 lg:mb-3">
                   JOUW SOUND HIER?
                 </h3>
-                <p className="font-sans text-xs text-softwhite/60 max-w-[240px] leading-relaxed">
+                <p className="font-sans text-[11px] sm:text-xs text-softwhite/60 max-w-[230px] leading-relaxed">
                   Wil je jouw track of mix hier ook tussen horen schitteren? Claim jouw plek in de studio.
                 </p>
               </div>
 
               {/* Bottom bar */}
-              <div className="relative z-10 flex justify-between items-center border-t border-white/5 pt-4">
+              <div className="relative z-10 flex justify-between items-center border-t border-white/5 pt-3 lg:pt-4">
                 <span className="font-heading text-[10px] font-bold text-accent tracking-widest uppercase group-hover:text-softwhite transition-colors duration-300">
                   BOEK EEN SESSIE
                 </span>
@@ -676,37 +690,39 @@ export default function Home() {
           </Link>
 
           {/* Spacer to allow the CTA card to scroll fully into view on mobile */}
-          <div className="flex-shrink-0 w-[10vw] md:w-0 h-1" />
+          <div className="flex-shrink-0 w-[10vw] md:hidden h-1" />
         </div>
 
         {/* Global Floating Player Bar */}
         {currentTrack && (
-          <div className={`fixed left-6 right-6 md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-full md:max-w-2xl bg-bunker/98 border border-white/10 rounded-2xl p-4 flex items-center justify-between gap-6 shadow-[0_15px_40px_rgba(0,0,0,0.5)] z-50 transition-all duration-500 cubic-bezier(0.25, 0.8, 0.25, 1) ${playerVisible ? 'bottom-6 opacity-100 pointer-events-auto' : '-bottom-32 opacity-0 pointer-events-none'}`}>
-            <div className="flex items-center gap-4 min-w-0">
-              <div className="w-12 h-12 rounded-lg overflow-hidden border border-white/10 flex-shrink-0 bg-bunker">
+          <div className={`fixed left-4 right-4 md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-[calc(100%-2rem)] md:max-w-4xl bg-bunker/95 backdrop-blur-md border border-white/10 rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-3 sm:gap-4 shadow-[0_15px_40px_rgba(0,0,0,0.5)] z-50 transition-all duration-500 cubic-bezier(0.25, 0.8, 0.25, 1) ${playerVisible ? 'bottom-6 opacity-100 pointer-events-auto' : '-bottom-32 opacity-0 pointer-events-none'}`}>
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-lg overflow-hidden border border-white/10 flex-shrink-0 bg-bunker">
                 <img src={currentTrack.cover} alt="Active track cover" decoding="async" className="w-full h-full object-cover" />
               </div>
               <div className="min-w-0">
                 <h4 className="font-heading text-[10px] sm:text-xs font-black text-softwhite uppercase truncate tracking-wider">
                   {currentTrack.title}
                 </h4>
-                <p className="font-sans text-[10px] text-softwhite/50 truncate font-light mt-0.5">
+                <p className="font-sans text-[10px] sm:text-[11px] text-softwhite/60 truncate font-light mt-0.5">
                   {currentTrack.artist} • <span className="text-accent">{currentTrack.service}</span>
                 </p>
               </div>
             </div>
 
             {/* Controls */}
-            <div className="flex items-center gap-4 flex-shrink-0">
+            <div className="flex items-center gap-2.5 sm:gap-3.5 flex-shrink-0">
               <button 
+                type="button"
                 onClick={() => handlePlayPause(currentTrack)}
-                className="w-10 h-10 rounded-full bg-accent text-bunker flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-200"
+                aria-label={isPlaying ? `Pauzeer ${currentTrack.title}` : `Speel ${currentTrack.title} af`}
+                className="w-10 h-10 rounded-full bg-accent text-bunker flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-200 flex-shrink-0"
               >
                 {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current translate-x-0.5" />}
               </button>
 
               {/* Progress Slider */}
-              <div className="hidden sm:flex items-center gap-2 w-32 md:w-48">
+              <div className="hidden sm:flex items-center gap-2 w-28 md:w-36 lg:w-44">
                 <span className="font-data text-[9px] text-softwhite/40">{formatTime(audioRef.current?.currentTime || 0)}</span>
                 <input 
                   type="range" 
@@ -714,15 +730,18 @@ export default function Home() {
                   max="100" 
                   value={progress}
                   onChange={handleSeek}
+                  aria-label="Voortgang van nummer"
                   className="w-full accent-accent h-1 bg-white/10 rounded-lg cursor-pointer range-sm"
                 />
                 <span className="font-data text-[9px] text-softwhite/40">{formatTime(duration)}</span>
               </div>
 
               {/* Volume */}
-              <div className="flex items-center gap-2">
+              <div className="hidden lg:flex items-center gap-2">
                 <button 
+                  type="button"
                   onClick={() => setVolume(volume === 0 ? 0.8 : 0)}
+                  aria-label={volume === 0 ? 'Geluid aanzetten' : 'Geluid dempen'}
                   className="text-softwhite/60 hover:text-softwhite transition-colors"
                 >
                   {volume === 0 ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
@@ -734,12 +753,29 @@ export default function Home() {
                   step="0.05"
                   value={volume}
                   onChange={(e) => setVolume(parseFloat(e.target.value))}
-                  className="w-12 md:w-16 accent-accent h-1 bg-white/10 rounded-lg cursor-pointer range-sm"
+                  aria-label="Volume"
+                  className="w-14 accent-accent h-1 bg-white/10 rounded-lg cursor-pointer range-sm"
                 />
               </div>
 
+              {/* Spotify Link */}
+              {currentTrack.spotifyUrl && (
+                <a
+                  href={currentTrack.spotifyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Luister op Spotify"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#1DB954]/15 border border-[#1DB954]/40 text-[#1DB954] hover:bg-[#1DB954] hover:text-bunker font-heading text-[9px] sm:text-[10px] font-bold tracking-wider uppercase transition-all duration-200 flex-shrink-0 whitespace-nowrap"
+                >
+                  <SpotifyIcon className="w-3.5 h-3.5 flex-shrink-0" />
+                  <span className="hidden md:inline">Luister op Spotify</span>
+                  <span className="md:hidden">Spotify</span>
+                </a>
+              )}
+
               {/* Close Button */}
               <button 
+                type="button"
                 onClick={() => {
                   if (audioRef.current) audioRef.current.pause();
                   setIsPlaying(false);
